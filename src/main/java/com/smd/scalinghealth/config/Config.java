@@ -24,12 +24,6 @@ import java.util.Map;
 
 @SuppressWarnings("UtilityClassWithoutPrivateConstructor")
 public class Config {
-    public static final class Debug {
-        public static boolean debugMode;
-        public static boolean debugOverlay;
-        public static boolean logSpawns;
-        public static boolean logPlayerDamage;
-    }
 
     public static final class Client {
         public static final class Difficulty {
@@ -89,7 +83,6 @@ public class Config {
 
         public static float cursedHeartChange;
         public static float enchantedHeartChange;
-        public static boolean healingItemFireEvent;
     }
 
     public static final class Wealth {
@@ -110,7 +103,6 @@ public class Config {
         public static float perHostileKill;
         public static float perPassiveKill;
         public static int searchRadius;
-        public static float startValue;
         public static boolean statsConsumeDifficulty;
 
         public static final String[] DEFAULT_DIFFICULTY_LUNAR_MULTIPLIERS = {
@@ -127,7 +119,6 @@ public class Config {
 
     static final String split = Configuration.CATEGORY_SPLITTER;
     public static final String CAT_MAIN = "main";
-    public static final String CAT_DEBUG = CAT_MAIN + split + "debug";
     public static final String CAT_CLIENT = CAT_MAIN + split + "client";
     public static final String CAT_PLAYER = CAT_MAIN + split + "player";
     public static final String CAT_FAKE_PLAYER = CAT_MAIN + split + "fake_players";
@@ -144,7 +135,6 @@ public class Config {
     public static final String CAT_DIFFICULTY_LUNAR_PHASES = CAT_DIFFICULTY + split + "lunar_phases";
 
     private static final List<String> ROOT_CATEGORIES = Arrays.asList(
-            CAT_DEBUG,
             CAT_CLIENT,
             CAT_PLAYER_DAMAGE,
             CAT_PLAYER_HEALTH,
@@ -174,7 +164,6 @@ public class Config {
         try {
             ensureConfig();
             applyCategoryLanguageKeys();
-            loadDebug();
             loadClient();
             loadPlayer();
             loadFakePlayers();
@@ -226,17 +215,6 @@ public class Config {
         }
         ScalingHealth.LOGGER.warn("配置项 \"{}\" 的值 \"{}\" 无效，改用默认值 {}。", name, value, defaultValue.name());
         return defaultValue;
-    }
-
-    private void loadDebug() {
-        Debug.debugMode = bool(CAT_DEBUG, "Debug Mode", false,
-                "总调试开关。开启后其它调试配置才有意义。");
-        Debug.debugOverlay = bool(CAT_DEBUG, "Debug Overlay", false,
-                "在屏幕上绘制生命修正、难度等调试信息。仅建议测试时开启。");
-        Debug.logSpawns = bool(CAT_DEBUG, "Log Spawns", false,
-                "调试模式下记录怪物生成和属性修改细节。大量刷怪时会影响性能。");
-        Debug.logPlayerDamage = bool(CAT_DEBUG, "Log Player Damage", false,
-                "调试模式下记录玩家受到伤害时的伤害缩放细节。");
     }
 
     private void loadClient() {
@@ -335,8 +313,6 @@ public class Config {
                 "使用诅咒之心时改变的玩家难度。正数增加难度。");
         Items.enchantedHeartChange = floating(CAT_ENCHANTED_HEART, "Difficulty Change", -10f, -Float.MAX_VALUE, Float.MAX_VALUE,
                 "使用蕴魔之心时改变的玩家难度。负数降低难度。");
-        Items.healingItemFireEvent = bool(CAT_ITEMS, "Healing Items Fire Healing Event", true,
-                "绷带和医疗包治疗时是否触发标准治疗事件。关闭可避免其它模组取消治疗。");
     }
 
     private void loadWealth() {
@@ -371,8 +347,6 @@ public class Config {
                 "每次击杀被动生物改变的难度。");
         Difficulty.searchRadius = integer(CAT_DIFFICULTY, "Search Radius", 48, 0, Short.MAX_VALUE,
                 "怪物生成时搜索玩家的半径。0 表示无限范围。");
-        Difficulty.startValue = floating(CAT_DIFFICULTY, "Starting Value", 0f, 0f, Float.MAX_VALUE,
-                "新玩家或新世界的初始难度(WIP)");
         Difficulty.statsConsumeDifficulty = bool(CAT_DIFFICULTY, "Stats Consume Difficulty", false,
                 "怪物生成属性和药水效果时是否消耗生成难度，开启后更接近旧版本行为。");
         Difficulty.AREA_DIFFICULTY_MODE = loadEnum("Area Mode", CAT_DIFFICULTY, EnumAreaDifficultyMode.class,

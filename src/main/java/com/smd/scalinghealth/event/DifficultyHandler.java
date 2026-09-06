@@ -15,36 +15,27 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
 import com.smd.scalinghealth.ScalingHealth;
 import com.smd.scalinghealth.capability.player.IPlayerState;
 import com.smd.scalinghealth.capability.player.PlayerStateAccess;
 import com.smd.scalinghealth.config.Config;
 import com.smd.scalinghealth.service.PlayerStateService;
 import com.smd.scalinghealth.utils.EntityDifficultyChangeList.DifficultyChanges;
-import com.smd.scalinghealth.utils.*;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
-import java.util.UUID;
 
 public class DifficultyHandler {
     public static final String NBT_ENTITY_DIFFICULTY = Tags.MOD_ID + ":difficulty";
     public static DifficultyHandler INSTANCE = new DifficultyHandler();
 
-    private static final int MAX_PENDING_PROCESS_PER_TICK = 64;
-    private static final int MAX_PENDING_PROCESS_ATTEMPTS = 40;
-    private static int POTION_APPLY_TIME = 10 * 1200;
+    private static final int POTION_APPLY_TIME = 10 * 1200;
     private static final String[] POTION_DEFAULTS = {
             "minecraft:strength,30,1",
             "minecraft:speed,10,1",
@@ -54,13 +45,7 @@ public class DifficultyHandler {
             "minecraft:resistance,30,1"
     };
 
-    private int debugMobsProcessed;
-    private int serverTicks;
-
     public MobPotionMap potionMap = new MobPotionMap();
-    private final List<PendingEntity> pendingEntities = new ArrayList<>();
-    private final Set<UUID> pendingEntityIds = new HashSet<>();
-
     public void initPotionMap() {
         potionMap.clear();
 
@@ -111,10 +96,10 @@ public class DifficultyHandler {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onEntityJoinWorld(EntityJoinWorldEvent event) {
-        if (!event.getWorld().isRemote && event.getEntity() instanceof EntityLivingBase) {
-            queueForProcessing((EntityLivingBase) event.getEntity());
+        if (!event.getWorld().isRemote && event.getEntity() instanceof EntityLiving) {
+            process((EntityLivingBase) event.getEntity());
         }
     }
 
@@ -130,10 +115,6 @@ public class DifficultyHandler {
             return true;
         }
 
-        if (entity.ticksExisted <= 1) {
-            return false;
-        }
-
         if (entityBlacklistedFromHealthIncrease(entity) || !hasOpenHealthModifierSlot(entity)) {
             markProcessedWithoutDifficulty(entity);
             return true;
@@ -146,12 +127,12 @@ public class DifficultyHandler {
     public boolean recalculate(EntityLivingBase entity) {
         SHUtils.removeModifier(entity, SharedMonsterAttributes.ATTACK_DAMAGE, ModifierHandler.MODIFIER_ID_DAMAGE);
         SHUtils.removeModifier(entity, SharedMonsterAttributes.MAX_HEALTH, ModifierHandler.MODIFIER_ID_HEALTH);
-        entity.getEntityData().setInteger(NBT_ENTITY_DIFFICULTY, 0);
+        entity.getEntityData().removeTag(NBT_ENTITY_DIFFICULTY);
         return process(entity);
     }
 
     private static boolean isProcessed(EntityLivingBase entity) {
-        return entity.getEntityData().getInteger(NBT_ENTITY_DIFFICULTY) != 0;
+        return entity.getEntityData().hasKey(NBT_ENTITY_DIFFICULTY);
     }
 
     @SubscribeEvent
@@ -165,76 +146,7 @@ public class DifficultyHandler {
             IPlayerState state = PlayerStateAccess.get(player);
             if (state != null) {
                 float amount = changes.value;
-                if (Config.Debug.debugMode) {
-                    ScalingHealth.LOGGER.info("{}{}", "Killed " + killed.getName()
-                            + ": difficulty " + (amount > 0 ? "+" : ""), amount);
-                }
                 PlayerStateService.incrementDifficulty(player, state, amount);
-            }
-        }
-    }
-
-    @SubscribeEvent
-    public void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
-
-        processPendingEntities();
-        ++serverTicks;
-    }
-
-    public static int debugGetMobsProcessed() {
-        return INSTANCE.debugMobsProcessed;
-    }
-
-    public static float debugGetMobsProcessedRate() {
-        return INSTANCE.debugMobsProcessed / (INSTANCE.serverTicks / 20f);
-    }
-
-    private void queueForProcessing(EntityLivingBase entity) {
-        if (entity == null || isProcessed(entity) || !(entity instanceof EntityLiving)) {
-            return;
-        }
-
-        UUID id = entity.getPersistentID();
-        if (pendingEntityIds.add(id)) {
-            pendingEntities.add(new PendingEntity(entity, id));
-        }
-    }
-
-    private void processPendingEntities() {
-        Iterator<PendingEntity> iterator = pendingEntities.iterator();
-        int scannedThisTick = 0;
-        int processedThisTick = 0;
-        while (iterator.hasNext()) {
-            if (++scannedThisTick > MAX_PENDING_PROCESS_PER_TICK) {
-                break;
-            }
-
-            PendingEntity pending = iterator.next();
-            EntityLivingBase entity = pending.entity;
-            if (entity == null || entity.isDead || entity.world == null || entity.world.isRemote || isProcessed(entity)) {
-                pendingEntityIds.remove(pending.id);
-                iterator.remove();
-                continue;
-            }
-
-            if (process(entity)) {
-                ++debugMobsProcessed;
-                ++processedThisTick;
-                pendingEntityIds.remove(pending.id);
-                iterator.remove();
-                if (processedThisTick >= MAX_PENDING_PROCESS_PER_TICK) {
-                    break;
-                }
-                continue;
-            }
-
-            if (++pending.attempts >= MAX_PENDING_PROCESS_ATTEMPTS) {
-                markProcessedWithoutDifficulty(entity);
-                pendingEntityIds.remove(pending.id);
-                iterator.remove();
             }
         }
     }
@@ -248,7 +160,6 @@ public class DifficultyHandler {
 
         World world = entityLiving.world;
         float difficulty = (float) Config.Difficulty.AREA_DIFFICULTY_MODE.getAreaDifficulty(world, entityLiving.getPosition());
-        float originalDifficulty = difficulty;
         float originalMaxHealth = entityLiving.getMaxHealth();
         Random rand = ScalingHealth.random;
         boolean isHostile = entityLiving instanceof IMob;
@@ -260,10 +171,6 @@ public class DifficultyHandler {
             difficulty *= multi;
         }
 
-        entityLiving.getEntityData().setInteger(NBT_ENTITY_DIFFICULTY, (int) difficulty);
-
-        float totalDifficulty = difficulty;
-
         float genAddedHealth = difficulty;
         float baseMaxHealth = (float) entityLiving
                 .getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).getBaseValue();
@@ -271,6 +178,8 @@ public class DifficultyHandler {
                 : Config.Mob.Health.peacefulHealthMultiplier;
 
         genAddedHealth *= healthMultiplier;
+
+        entityLiving.getEntityData().setInteger(NBT_ENTITY_DIFFICULTY, (int) difficulty);
 
         if (Config.Difficulty.statsConsumeDifficulty) difficulty -= genAddedHealth;
 
@@ -333,18 +242,9 @@ public class DifficultyHandler {
         if (entityLiving.getMaxHealth() != originalMaxHealth) {
             entityLiving.setHealth(entityLiving.getMaxHealth());
         }
-
-        if (Config.Debug.debugMode && Config.Debug.logSpawns && originalDifficulty > 0f) {
-            BlockPos pos = entityLiving.getPosition();
-            String line = "Spawn debug: %s (%d, %d, %d): Difficulty=%.2f, Health +%.2f, Damage +%.2f";
-            line = String.format(line, entityLiving.getName(), pos.getX(), pos.getY(), pos.getZ(),
-                    totalDifficulty, genAddedHealth, genAddedDamage);
-            ScalingHealth.LOGGER.info(line);
-        }
     }
 
     private static boolean entityBlacklistedFromHealthIncrease(EntityLivingBase entityLiving) {
-        if (entityLiving == null) return true;
 
         boolean isBoss = !entityLiving.isNonBoss();
         boolean isHostile = entityLiving instanceof IMob;
@@ -358,9 +258,8 @@ public class DifficultyHandler {
         EntityMatchList blacklist = Config.Mob.Health.mobBlacklist;
         List<Integer> dimBlacklist = Config.Mob.Health.dimensionBlacklist;
 
-        if (blacklist == null || dimBlacklist == null) return false;
-
-        return blacklist.contains(entityLiving) || dimBlacklist.contains(entityLiving.dimension);
+        return blacklist.contains(entityLiving)
+                || dimBlacklist.contains(entityLiving.dimension);
     }
 
     private static boolean hasOpenHealthModifierSlot(EntityLivingBase entity) {
@@ -369,14 +268,4 @@ public class DifficultyHandler {
         return modifier == null || modifier.getAmount() == 0.0 || Double.isNaN(modifier.getAmount());
     }
 
-    private static final class PendingEntity {
-        private final EntityLivingBase entity;
-        private final UUID id;
-        private int attempts;
-
-        private PendingEntity(EntityLivingBase entity, UUID id) {
-            this.entity = entity;
-            this.id = id;
-        }
-    }
 }

@@ -1,8 +1,6 @@
 package com.smd.scalinghealth.proxy;
 
 import com.smd.scalinghealth.Tags;
-import com.smd.scalinghealth.config.Config;
-import com.smd.scalinghealth.event.ScalingHealthClientEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.item.Item;
@@ -26,9 +24,6 @@ public class ScalingHealthClientProxy extends ScalingHealthCommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
-        if(Config.Debug.debugMode){
-            MinecraftForge.EVENT_BUS.register(ScalingHealthClientEvents.INSTANCE);
-        }
         MinecraftForge.EVENT_BUS.register(DifficultyDisplayHandler.INSTANCE);
         MinecraftForge.EVENT_BUS.register(KeyTrackerSH.INSTANCE);
         ClientRegistry.registerKeyBinding(KeyTrackerSH.INSTANCE.getKeyToggleDifficultyBar());

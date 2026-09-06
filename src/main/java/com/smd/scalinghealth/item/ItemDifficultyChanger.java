@@ -78,10 +78,6 @@ public class ItemDifficultyChanger extends Item {
             return new ActionResult<>(EnumActionResult.PASS, stack);
         }
 
-        double particleX = player.posX;
-        double particleY = player.posY + 0.65f * player.height;
-        double particleZ = player.posZ;
-
         switch (Type.getByMeta(stack.getItemDamage())) {
             // Enchanted Heart
             case ENCHANTED:

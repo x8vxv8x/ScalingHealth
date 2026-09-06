@@ -10,17 +10,13 @@ import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import com.smd.scalinghealth.ScalingHealth;
 import com.smd.scalinghealth.api.ScalingHealthAPI;
 import com.smd.scalinghealth.config.Config;
 import com.smd.scalinghealth.config.ConfigLineParser;
-import org.apache.logging.log4j.Marker;
-import org.apache.logging.log4j.MarkerManager;
 
 import java.util.Map;
 
 public final class DamageScaling {
-    private static final Marker MARKER = MarkerManager.getMarker("DamageScaling");
     private static final String[] SOURCES_DEFAULT = {"inFire", "lightningBolt", "onFire", "lava", "hotFloor", "inWall", "cramming", "drown", "starve", "cactus", "fall", "flyIntoWall", "outOfWorld", "generic",
             "magic", "wither", "anvil", "fallingBlock", "dragonBreath", "fireworks"};
     private static final String SOURCES_COMMENT = "Set damage scaling by damage source. All vanilla sources should be included, but set to no scaling. Mod sources can be added too, you'll just need the damage"
@@ -63,11 +59,6 @@ public final class DamageScaling {
         if (change != 0) {
             final float newAmount = makeSane(event.getAmount() + change);
             event.setAmount(newAmount);
-
-            if (Config.Debug.debugMode && Config.Debug.logPlayerDamage) {
-                ScalingHealth.LOGGER.info(MARKER, "{} on {}: {} -> {} (scale={}, affected={}, change={})",
-                        source.damageType, entity.getName(), original, newAmount, scale, affectedAmount, change);
-            }
         }
     }
 
