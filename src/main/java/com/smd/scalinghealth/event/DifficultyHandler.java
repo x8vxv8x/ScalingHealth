@@ -2,7 +2,6 @@ package com.smd.scalinghealth.event;
 
 import com.smd.scalinghealth.Tags;
 import com.smd.scalinghealth.utils.EntityMatchList;
-import com.smd.scalinghealth.utils.MobPotionMap;
 import com.smd.scalinghealth.utils.ModifierHandler;
 import com.smd.scalinghealth.utils.SHUtils;
 import net.minecraft.entity.EntityLiving;
@@ -11,14 +10,13 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.potion.Potion;
-import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import com.smd.scalinghealth.ScalingHealth;
@@ -27,6 +25,7 @@ import com.smd.scalinghealth.capability.player.PlayerStateAccess;
 import com.smd.scalinghealth.config.Config;
 import com.smd.scalinghealth.service.PlayerStateService;
 import com.smd.scalinghealth.utils.EntityDifficultyChangeList.DifficultyChanges;
+import com.smd.scalinghealth.utils.*;
 
 import java.util.List;
 import java.util.Random;
@@ -35,104 +34,41 @@ public class DifficultyHandler {
     public static final String NBT_ENTITY_DIFFICULTY = Tags.MOD_ID + ":difficulty";
     public static DifficultyHandler INSTANCE = new DifficultyHandler();
 
-    private static final int POTION_APPLY_TIME = 10 * 1200;
-    private static final String[] POTION_DEFAULTS = {
-            "minecraft:strength,30,1",
-            "minecraft:speed,10,1",
-            "minecraft:speed,50,2",
-            "minecraft:fire_resistance,10,1",
-            "minecraft:invisibility,25,1",
-            "minecraft:resistance,30,1"
-    };
-
-    public MobPotionMap potionMap = new MobPotionMap();
-    public void initPotionMap() {
-        potionMap.clear();
-
-        String[] lines = Config.INSTANCE.getConfiguration().getStringList("Mob Potions",
-                Config.CAT_MOB_POTION, POTION_DEFAULTS,
-                "The potion effects that mobs can spawn with. You can add effects from other mods if you"
-                        + " want to, or remove existing ones. Each line has 3 values separated by commas: the"
-                        + " potion ID, the minimum difficulty (higher = less common), and the level (1 = level I,"
-                        + " 2 = level II, etc).");
-        Config.INSTANCE.getConfiguration().getCategory(Config.CAT_MOB_POTION).get("Mob Potions")
-                .setLanguageKey("config.scalinghealth.main.mob.potion.mob_potions");
-
-        for (String line : lines) {
-            String[] params = line.split(",");
-            if (params.length >= 3) {
-                // Ignore extra parameters
-                if (params.length > 3) {
-                    ScalingHealth.LOGGER.warn("{}. Ignoring extra parameters and processing the first 3.", "Mob potion effects: extra parameters in line: " + line);
-                }
-
-                // Parse parameters.
-                int index = -1;
-                String id = "null";
-                Potion potion;
-                int minDiff, level;
-                try {
-                    id = params[++index];
-                    potion = Potion.REGISTRY.getObject(new ResourceLocation(id));
-                    if (potion == null)
-                        throw new NullPointerException();
-                    minDiff = Integer.parseInt(params[++index]);
-                    level = Integer.parseInt(params[++index]);
-                } catch (NumberFormatException ex) {
-                    ScalingHealth.LOGGER.warn("{}{}", "Mob potion effects: could not parse parameter " + index
-                            + " as integer. Ignoring entire line: ", line);
-                    continue;
-                } catch (NullPointerException ex) {
-                    ScalingHealth.LOGGER.warn("{}\" does not exist.", "Mob potion effects: potion \"" + id);
-                    continue;
-                }
-
-                // Put it in the map if nothing goes wrong!
-                potionMap.put(potion, minDiff, level - 1);
-            } else {
-                ScalingHealth.LOGGER.warn("{}Ignoring entire line.", "Mob potion effects: malformed line (need 3 comma-separated values): "
-                        + line);
-            }
-        }
-    }
-
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onEntityJoinWorld(EntityJoinWorldEvent event) {
         if (!event.getWorld().isRemote && event.getEntity() instanceof EntityLiving) {
-            process((EntityLivingBase) event.getEntity());
+            process((EntityLiving) event.getEntity());
         }
     }
 
     private boolean process(EntityLivingBase entity) {
-        if (entity == null || entity.world.isRemote || isProcessed(entity) || !(entity instanceof EntityLiving)) {
+        if (!(entity instanceof EntityLiving) || entity.isDead || entity.world == null || entity.world.isRemote || isProcessed(entity)) {
             return false;
         }
 
         boolean difficultyEnabled = Config.Difficulty.maxValue > 0
-                && entity.world.getGameRules().getBoolean(ScalingHealth.GAME_RULE_DIFFICULTY);
+                && ScalingHealth.isDifficultyRuleEnabled(entity.world);
         if (!difficultyEnabled) {
-            markProcessedWithoutDifficulty(entity);
-            return true;
+            return false;
         }
 
         if (entityBlacklistedFromHealthIncrease(entity) || !hasOpenHealthModifierSlot(entity)) {
-            markProcessedWithoutDifficulty(entity);
+            entity.getEntityData().setInteger(NBT_ENTITY_DIFFICULTY, -1);
             return true;
         }
 
-        increaseEntityHealth(entity);
-        return true;
+        return increaseEntityHealth(entity);
     }
 
     public boolean recalculate(EntityLivingBase entity) {
         SHUtils.removeModifier(entity, SharedMonsterAttributes.ATTACK_DAMAGE, ModifierHandler.MODIFIER_ID_DAMAGE);
         SHUtils.removeModifier(entity, SharedMonsterAttributes.MAX_HEALTH, ModifierHandler.MODIFIER_ID_HEALTH);
-        entity.getEntityData().removeTag(NBT_ENTITY_DIFFICULTY);
+        entity.getEntityData().setInteger(NBT_ENTITY_DIFFICULTY, 0);
         return process(entity);
     }
 
     private static boolean isProcessed(EntityLivingBase entity) {
-        return entity.getEntityData().hasKey(NBT_ENTITY_DIFFICULTY);
+        return entity.getEntityData().getInteger(NBT_ENTITY_DIFFICULTY) != 0;
     }
 
     @SubscribeEvent
@@ -151,15 +87,18 @@ public class DifficultyHandler {
         }
     }
 
-    private static void markProcessedWithoutDifficulty(EntityLivingBase entity) {
-        entity.getEntityData().setInteger(NBT_ENTITY_DIFFICULTY, -1);
+    @SubscribeEvent
+    public void onWorldLoad(WorldEvent.Load event) {
+        if (!event.getWorld().isRemote) {
+            if (!event.getWorld().getGameRules().hasRule(ScalingHealth.GAME_RULE_DIFFICULTY)) {
+                event.getWorld().getGameRules().addGameRule(ScalingHealth.GAME_RULE_DIFFICULTY, "true", GameRules.ValueType.BOOLEAN_VALUE);
+            }
+        }
     }
 
-    private void increaseEntityHealth(EntityLivingBase entityLiving) {
-        if (Config.Difficulty.maxValue <= 0) return;
-
+    private boolean increaseEntityHealth(EntityLivingBase entityLiving) {
         World world = entityLiving.world;
-        float difficulty = (float) Config.Difficulty.AREA_DIFFICULTY_MODE.getAreaDifficulty(world, entityLiving.getPosition());
+        double areaDifficulty = Config.Difficulty.AREA_DIFFICULTY_MODE.getAreaDifficulty(world, entityLiving.getPosition());
         float originalMaxHealth = entityLiving.getMaxHealth();
         Random rand = ScalingHealth.random;
         boolean isHostile = entityLiving instanceof IMob;
@@ -168,9 +107,13 @@ public class DifficultyHandler {
         if (Config.Difficulty.DIFFICULTY_LUNAR_MULTIPLIERS_ENABLED && world.getWorldTime() % 24000 > 12000) {
             int moonPhase = world.provider.getMoonPhase(world.getWorldTime()) % 8;
             float multi = Config.Difficulty.DIFFICULTY_LUNAR_MULTIPLIERS[moonPhase];
-            difficulty *= multi;
+            areaDifficulty *= multi;
         }
 
+        int appliedDifficulty = (int) areaDifficulty;
+        if (appliedDifficulty <= 0) return false;
+
+        float difficulty = appliedDifficulty;
         float genAddedHealth = difficulty;
         float baseMaxHealth = (float) entityLiving
                 .getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).getBaseValue();
@@ -178,8 +121,6 @@ public class DifficultyHandler {
                 : Config.Mob.Health.peacefulHealthMultiplier;
 
         genAddedHealth *= healthMultiplier;
-
-        entityLiving.getEntityData().setInteger(NBT_ENTITY_DIFFICULTY, (int) difficulty);
 
         if (Config.Difficulty.statsConsumeDifficulty) difficulty -= genAddedHealth;
 
@@ -198,19 +139,6 @@ public class DifficultyHandler {
             if (Config.Mob.maxDamageBoost > 0f)
                 genAddedDamage = MathHelper.clamp(genAddedDamage, 0f, Config.Mob.maxDamageBoost);
 
-            // Decrease difficulty based on the damage actually added, instead of diffIncrease.
-            if (Config.Difficulty.statsConsumeDifficulty)
-                difficulty -= genAddedDamage / Config.Mob.damageMultiplier;
-        }
-
-        // Random potion effect
-        float potionChance = isHostile ? Config.Mob.hostilePotionChance
-                : Config.Mob.passivePotionChance;
-        if (difficulty > 0 && rand.nextFloat() < potionChance) {
-            MobPotionMap.PotionEntry pot = potionMap.getRandom(rand, (int) difficulty);
-            if (pot != null) {
-                entityLiving.addPotionEffect(new PotionEffect(pot.potion, POTION_APPLY_TIME, pot.amplifier));
-            }
         }
 
         // Apply extra health and damage.
@@ -242,9 +170,12 @@ public class DifficultyHandler {
         if (entityLiving.getMaxHealth() != originalMaxHealth) {
             entityLiving.setHealth(entityLiving.getMaxHealth());
         }
+        entityLiving.getEntityData().setInteger(NBT_ENTITY_DIFFICULTY, appliedDifficulty);
+        return true;
     }
 
     private static boolean entityBlacklistedFromHealthIncrease(EntityLivingBase entityLiving) {
+        if (entityLiving == null) return true;
 
         boolean isBoss = !entityLiving.isNonBoss();
         boolean isHostile = entityLiving instanceof IMob;
@@ -258,8 +189,9 @@ public class DifficultyHandler {
         EntityMatchList blacklist = Config.Mob.Health.mobBlacklist;
         List<Integer> dimBlacklist = Config.Mob.Health.dimensionBlacklist;
 
-        return blacklist.contains(entityLiving)
-                || dimBlacklist.contains(entityLiving.dimension);
+        if (blacklist == null || dimBlacklist == null) return false;
+
+        return blacklist.contains(entityLiving) || dimBlacklist.contains(entityLiving.dimension);
     }
 
     private static boolean hasOpenHealthModifierSlot(EntityLivingBase entity) {
@@ -267,5 +199,4 @@ public class DifficultyHandler {
 
         return modifier == null || modifier.getAmount() == 0.0 || Double.isNaN(modifier.getAmount());
     }
-
 }

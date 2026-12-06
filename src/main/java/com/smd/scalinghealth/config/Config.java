@@ -50,8 +50,6 @@ public class Config {
     public static final class Mob {
         public static float damageMultiplier;
         public static float maxDamageBoost;
-        public static float hostilePotionChance;
-        public static float passivePotionChance;
         public static float xpBoost;
         public static EntityMatchList damageBonusBlacklist = new EntityMatchList();
 
@@ -126,7 +124,6 @@ public class Config {
     public static final String CAT_PLAYER_HEALTH = CAT_PLAYER + split + "health";
     public static final String CAT_MOB = CAT_MAIN + split + "mob";
     public static final String CAT_MOB_HEALTH = CAT_MOB + split + "health";
-    public static final String CAT_MOB_POTION = CAT_MOB + split + "potion";
     public static final String CAT_ITEMS = CAT_MAIN + split + "items";
     public static final String CAT_CURSED_HEART = CAT_ITEMS + split + "cursed_heart";
     public static final String CAT_ENCHANTED_HEART = CAT_ITEMS + split + "enchanted_heart";
@@ -141,7 +138,6 @@ public class Config {
             CAT_FAKE_PLAYER,
             CAT_MOB,
             CAT_MOB_HEALTH,
-            CAT_MOB_POTION,
             CAT_ITEMS,
             CAT_CURSED_HEART,
             CAT_ENCHANTED_HEART,
@@ -249,10 +245,6 @@ public class Config {
                 "怪物每点难度获得的额外攻击力倍率。0 表示禁用额外攻击力。");
         Mob.maxDamageBoost = floating(CAT_MOB, "Max Damage Bonus", 10f, 0f, 1000f,
                 "怪物最多获得多少额外攻击力。0 表示无限制。");
-        Mob.hostilePotionChance = floating(CAT_MOB, "Potion Chance (Hostiles)", 0.375f, 0f, 1f,
-                "敌对怪物获得额外药水效果的概率。仍需要怪物剩余难度足够。");
-        Mob.passivePotionChance = floating(CAT_MOB, "Potion Chance (Passives)", 0.025f, 0f, 1f,
-                "被动生物获得额外药水效果的概率。仍需要生物剩余难度足够。");
         Mob.xpBoost = floating(CAT_MOB, "XP Boost", 0.01f, 0f, 1f,
                 "怪物每点难度提供的额外经验百分比。0.01 表示 100 难度额外 100%。");
 
@@ -348,7 +340,7 @@ public class Config {
         Difficulty.searchRadius = integer(CAT_DIFFICULTY, "Search Radius", 48, 0, Short.MAX_VALUE,
                 "怪物生成时搜索玩家的半径。0 表示无限范围。");
         Difficulty.statsConsumeDifficulty = bool(CAT_DIFFICULTY, "Stats Consume Difficulty", false,
-                "怪物生成属性和药水效果时是否消耗生成难度，开启后更接近旧版本行为。");
+                "生成生命加成时是否消耗难度，开启后攻击加成使用剩余难度。");
         Difficulty.AREA_DIFFICULTY_MODE = loadEnum("Area Mode", CAT_DIFFICULTY, EnumAreaDifficultyMode.class,
                 EnumAreaDifficultyMode.LOCAL_PLAYERS,
                 "怪物生成时如何计算区域难度：SINGLE_PLAYER 取最近玩家；LOCAL_PLAYERS 取附近玩家加权平均。");

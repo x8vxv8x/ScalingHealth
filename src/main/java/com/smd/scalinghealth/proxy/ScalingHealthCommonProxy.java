@@ -38,7 +38,6 @@ public class ScalingHealthCommonProxy {
     }
 
     public void init(FMLInitializationEvent event) {
-        DifficultyHandler.INSTANCE.initPotionMap();
         Config.INSTANCE.save();
     }
 

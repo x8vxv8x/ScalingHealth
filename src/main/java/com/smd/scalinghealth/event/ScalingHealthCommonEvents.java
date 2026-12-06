@@ -55,8 +55,6 @@ public class ScalingHealthCommonEvents {
                 dropRate /= 6f;
             }
 
-            ScalingHealth.LOGGER.debug("heart drop rate for {} is {}", killedEntity.getName(), dropRate);
-
             // Basic heart drops for all mobs.
             if (event.isRecentlyHit() && rand.nextFloat() <= dropRate) {
                 stackSize += 1;

@@ -2,8 +2,6 @@ package com.smd.scalinghealth;
 
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.ItemStack;
-import net.minecraft.server.MinecraftServer;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.Mod.EventHandler;
 import net.minecraftforge.fml.common.SidedProxy;
@@ -14,6 +12,8 @@ import com.smd.scalinghealth.init.ModItems;
 import com.smd.scalinghealth.proxy.ScalingHealthCommonProxy;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+
+import net.minecraft.world.World;
 
 import java.util.Random;
 
@@ -42,6 +42,16 @@ public class ScalingHealth {
 
     public static ScalingHealthCommonProxy proxy;
 
+    public static boolean isDifficultyRuleEnabled(World world) {
+        if (world == null || world.isRemote) {
+            return true;
+        }
+        if (!world.getGameRules().hasRule(GAME_RULE_DIFFICULTY)) {
+            return true;
+        }
+        return world.getGameRules().getBoolean(GAME_RULE_DIFFICULTY);
+    }
+
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         proxy.preInit(event);
@@ -63,12 +73,5 @@ public class ScalingHealth {
         event.registerServerCommand(new CommandRecalculate());
     }
 
-    @EventHandler
-    public void onServerStarted(FMLServerStartedEvent event) {
-        MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
-        if (server != null) {
-            server.worlds[0].getGameRules().setOrCreateGameRule(GAME_RULE_DIFFICULTY, "true");
-        }
-    }
 
 }
