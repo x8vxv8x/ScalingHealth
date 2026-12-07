@@ -36,11 +36,22 @@ public class CommandScalingHealth extends CommandBase {
 
     @Override
     public int getRequiredPermissionLevel() {
-        return 2;
+        return 0;
+    }
+
+    @Override
+    public boolean checkPermission(MinecraftServer server, ICommandSender sender) {
+        return true;
     }
 
     @Override
     public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
+        boolean publicQuery = args.length >= 2 && args.length <= 3
+                && ("difficulty".equals(args[0]) || "heart_uses".equals(args[0]))
+                && "get".equalsIgnoreCase(args[1]);
+        if (!publicQuery && !sender.canUseCommand(2, getName())) {
+            throw new CommandException("commands.generic.permission");
+        }
         if (args.length == 1 && "config_reload".equals(args[0])) {
             executeConfigReload(sender);
             return;
