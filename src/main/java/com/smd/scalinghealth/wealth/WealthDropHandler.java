@@ -1,15 +1,13 @@
 package com.smd.scalinghealth.wealth;
 
 import com.smd.scalinghealth.ScalingHealth;
+import com.smd.scalinghealth.utils.SHUtils;
 import com.smd.scalinghealth.api.ScalingHealthAPI;
 import com.smd.scalinghealth.config.Config;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
@@ -38,16 +36,7 @@ public final class WealthDropHandler {
             return;
         }
 
-        EntityPlayer player = getPlayerThatCausedDeath(event.getSource());
-        if (player instanceof FakePlayer && !Config.Wealth.allowFakePlayers) {
-            return;
-        }
-
-        double difficulty = getDifficulty(event.getEntityLiving(), player);
-        if (Double.isNaN(difficulty)) {
-            return;
-        }
-
+        if (WealthDropTable.INSTANCE.getStats().entityCount == 0) return;
         ResourceLocation entityId = EntityList.getKey(event.getEntityLiving());
         if (entityId == null) {
             return;
@@ -58,13 +47,25 @@ public final class WealthDropHandler {
             return;
         }
 
-        List<ItemStack> stacks = new ArrayList<>();
+        EntityPlayer player = SHUtils.getKillingPlayer(event.getSource());
+        if (player instanceof FakePlayer && !Config.Wealth.allowFakePlayers) {
+            return;
+        }
+
+        double difficulty = getDifficulty(event.getEntityLiving(), player);
+        if (Double.isNaN(difficulty)) {
+            return;
+        }
+
+        List<ItemStack> stacks = null;
         for (WealthDropTable.DropPool pool : pools) {
             if (pool.matches(difficulty)) {
+                if (stacks == null) stacks = new ArrayList<>();
                 pool.addDrops(stacks, ScalingHealth.random);
             }
         }
 
+        if (stacks == null) return;
         for (ItemStack stack : stacks) {
             event.getEntityLiving().entityDropItem(stack, 0.5F);
         }
@@ -78,26 +79,5 @@ public final class WealthDropHandler {
             return ScalingHealthAPI.getPlayerDifficulty(player);
         }
         return ScalingHealthAPI.getEntityDifficulty(killedEntity);
-    }
-
-    @Nullable
-    private static EntityPlayer getPlayerThatCausedDeath(DamageSource source) {
-        if (source == null) {
-            return null;
-        }
-
-        Entity entitySource = source.getTrueSource();
-        if (entitySource instanceof EntityPlayer) {
-            return (EntityPlayer) entitySource;
-        }
-
-        if (entitySource instanceof EntityTameable) {
-            EntityTameable tamed = (EntityTameable) entitySource;
-            if (tamed.isTamed() && tamed.getOwner() instanceof EntityPlayer) {
-                return (EntityPlayer) tamed.getOwner();
-            }
-        }
-
-        return null;
     }
 }

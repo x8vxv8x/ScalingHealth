@@ -8,9 +8,6 @@ import com.smd.scalinghealth.ScalingHealth;
 import com.smd.scalinghealth.capability.player.IPlayerState;
 import com.smd.scalinghealth.capability.player.PlayerStateAccess;
 import com.smd.scalinghealth.config.Config;
-import com.smd.scalinghealth.service.PlayerStateService;
-
-import java.util.List;
 
 public enum EnumAreaDifficultyMode {
     SINGLE_PLAYER,
@@ -30,56 +27,36 @@ public enum EnumAreaDifficultyMode {
             return 0.0;
         }
 
-        int radius = Config.Difficulty.searchRadius;
-        boolean unlimitedRadius = radius <= 0;
-        final long radiusSquared = radius <= 0 ? Long.MAX_VALUE : (long) radius * radius;
-        radius = radius <= 0 ? Integer.MAX_VALUE : radius;
-
-        double total = 0;
         double ret = 0;
         int playerCountForGroupBonus = 0;
 
         switch (this) {
             case SINGLE_PLAYER:
-                EntityPlayer closestPlayer = world.getClosestPlayer(pos.getX(), pos.getY(), pos.getZ(),
-                        unlimitedRadius ? -1 : radius, false);
-                if (closestPlayer == null) {
-                    closestPlayer = world.getClosestPlayer(pos.getX(), pos.getY(), pos.getZ(), -1, false);
-                }
-                if (closestPlayer != null) {
-                    IPlayerState state = PlayerStateAccess.get(closestPlayer);
-                    if (state != null) {
-                        ret = PlayerStateService.getDifficulty(state);
-                    }
-                }
+                ret = nearestDifficulty(world, pos);
                 break;
 
             case LOCAL_PLAYERS:
-                List<EntityPlayer> players = world.getPlayers(EntityPlayer.class,
-                        p -> p.getDistanceSq(pos) <= radiusSquared);
-                if (players.isEmpty()) {
-                    EntityPlayer fallbackPlayer = world.getClosestPlayer(pos.getX(), pos.getY(), pos.getZ(), -1, false);
-                    if (fallbackPlayer != null) {
-                        IPlayerState state = PlayerStateAccess.get(fallbackPlayer);
-                        if (state != null) {
-                            ret = PlayerStateService.getDifficulty(state);
-                        }
-                    }
-                    break;
-                }
-                playerCountForGroupBonus = players.size();
-                int totalWeight = 0;
-                for (EntityPlayer player : players) {
-                    IPlayerState state = PlayerStateAccess.get(player);
-                    if (state != null) {
-                        double distance = Math.sqrt(player.getDistanceSq(pos));
-                        int weight = Math.max(1, (int) ((radius - distance) / 16.0) + 1);
+                int radius = Config.Difficulty.searchRadius;
+                long radiusSquared = radius <= 0 ? Long.MAX_VALUE : (long) radius * radius;
+                if (radius <= 0) radius = Integer.MAX_VALUE;
+                double total = 0;
+                long totalWeight = 0;
+                for (EntityPlayer player : world.playerEntities) {
+                    double distanceSq = player.getDistanceSq(pos);
+                    if (!(distanceSq <= radiusSquared)) continue;
+                    ++playerCountForGroupBonus;
 
-                        total += weight * PlayerStateService.getDifficulty(state);
-                        totalWeight += weight;
-                    }
+                    IPlayerState state = PlayerStateAccess.get(player);
+                    if (state == null) continue;
+                    int weight = Math.max(1, (int) ((radius - Math.sqrt(distanceSq)) / 16.0) + 1);
+                    total += weight * state.getDifficulty();
+                    totalWeight += weight;
                 }
-                ret = totalWeight <= 0 ? 0 : total / totalWeight;
+                if (playerCountForGroupBonus == 0) {
+                    ret = nearestDifficulty(world, pos);
+                } else if (totalWeight > 0) {
+                    ret = total / totalWeight;
+                }
                 break;
 
         }
@@ -98,5 +75,11 @@ public enum EnumAreaDifficultyMode {
             ret = dimensionFactor.apply(ret);
 
         return ret;
+    }
+
+    private static double nearestDifficulty(World world, BlockPos pos) {
+        EntityPlayer nearest = world.getClosestPlayer(pos.getX(), pos.getY(), pos.getZ(), -1, false);
+        IPlayerState state = nearest == null ? null : PlayerStateAccess.get(nearest);
+        return state == null ? 0 : state.getDifficulty();
     }
 }

@@ -22,6 +22,10 @@ public final class PlayerStateService {
     }
 
     public static void setDifficulty(EntityPlayer player, IPlayerState state, double value) {
+        setDifficulty(player, state, value, true);
+    }
+
+    public static void setDifficulty(EntityPlayer player, IPlayerState state, double value, boolean sync) {
         double difficulty;
         if (Config.Difficulty.DIFFICULTY_EXEMPT_PLAYERS.contains(player)) {
             difficulty = 0;
@@ -29,9 +33,11 @@ public final class PlayerStateService {
             difficulty = MathHelper.clamp(value, Config.Difficulty.minValue, Config.Difficulty.maxValue);
         }
 
-        state.setDifficulty(difficulty);
+        boolean changed = Double.compare(state.getDifficulty(), difficulty) != 0;
+        if (changed) state.setDifficulty(difficulty);
+        // A new scoreboard objective may need initialization even when the value is unchanged.
         SHScoreCriteria.updateScore(player, (int) difficulty);
-        SyncService.syncPlayer(player, state);
+        if (sync && changed) SyncService.syncPlayer(player, state);
     }
 
     public static void incrementDifficulty(EntityPlayer player, IPlayerState state, double amount) {

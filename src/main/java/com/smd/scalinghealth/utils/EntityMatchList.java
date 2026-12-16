@@ -10,7 +10,6 @@ import java.util.regex.Pattern;
 
 public class EntityMatchList {
 
-    private final List<String> list = new ArrayList<>();
     private boolean whitelist = false;
 
     private final Set<ResourceLocation> exactEntries = new HashSet<>();
@@ -20,7 +19,6 @@ public class EntityMatchList {
      * 添加一条配置项，同时解析到对应的内部结构中。
      */
     public void add(String str) {
-        list.add(str);
         parseEntry(str);
     }
 
@@ -28,20 +26,8 @@ public class EntityMatchList {
      * 清空所有数据。
      */
     public void clear() {
-        list.clear();
         exactEntries.clear();
         wildcardPatterns.clear();
-    }
-
-    /**
-     * 根据 list 重建预编译匹配结构。通常只在配置加载后调用。
-     */
-    private void rebuild() {
-        exactEntries.clear();
-        wildcardPatterns.clear();
-        for (String entry : list) {
-            parseEntry(entry);
-        }
     }
 
     /**
@@ -69,6 +55,7 @@ public class EntityMatchList {
      * 判断实体是否在列表中（不含黑白名单逻辑）。
      */
     public boolean contains(Entity entity) {
+        if (exactEntries.isEmpty() && wildcardPatterns.isEmpty()) return false;
         ResourceLocation resource = EntityList.getKey(entity);
         if (resource == null) return false;
 
@@ -76,6 +63,7 @@ public class EntityMatchList {
             return true;
         }
 
+        if (wildcardPatterns.isEmpty()) return false;
         String id = resource.toString();
         for (Pattern pattern : wildcardPatterns) {
             if (pattern.matcher(id).matches()) {
@@ -90,8 +78,7 @@ public class EntityMatchList {
         this.clear();
         String[] entries = config.getStringList(name + " List", category, defaults, comment);
         config.getCategory(category).get(name + " List").setLanguageKey(languageKey(category, name + " List"));
-        Collections.addAll(list, entries);
-        rebuild();
+        for (String entry : entries) parseEntry(entry);
 
         this.whitelist = config.getBoolean(name + " IsWhitelist", category, defaultWhitelist,
                 "If true, the list is a whitelist. Otherwise it is a blacklist.");

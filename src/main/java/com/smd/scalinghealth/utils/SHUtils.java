@@ -1,5 +1,9 @@
 package com.smd.scalinghealth.utils;
 
+import javax.annotation.Nullable;
+import net.minecraft.util.DamageSource;
+import net.minecraft.entity.passive.EntityTameable;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.attributes.IAttribute;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
@@ -44,5 +48,17 @@ public final class SHUtils {
 
     public static void translateStatus(EntityPlayer player, String key, boolean actionBar, Object... args) {
         player.sendStatusMessage(new TextComponentTranslation(key, args), actionBar);
+    }
+
+    @Nullable
+    public static EntityPlayer getKillingPlayer(@Nullable DamageSource source) {
+        if (source == null) return null;
+        Entity attacker = source.getTrueSource();
+        if (attacker instanceof EntityPlayer) return (EntityPlayer) attacker;
+        if (attacker instanceof EntityTameable && ((EntityTameable) attacker).isTamed()) {
+            Entity owner = ((EntityTameable) attacker).getOwner();
+            if (owner instanceof EntityPlayer) return (EntityPlayer) owner;
+        }
+        return null;
     }
 }

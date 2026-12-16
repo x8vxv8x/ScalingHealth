@@ -1,5 +1,6 @@
 package com.smd.scalinghealth.event;
 
+import com.smd.scalinghealth.lib.EnumHealthModMode;
 import com.smd.scalinghealth.Tags;
 import com.smd.scalinghealth.utils.EntityMatchList;
 import com.smd.scalinghealth.utils.ModifierHandler;
@@ -99,7 +100,6 @@ public class DifficultyHandler {
     private boolean increaseEntityHealth(EntityLivingBase entityLiving) {
         World world = entityLiving.world;
         double areaDifficulty = Config.Difficulty.AREA_DIFFICULTY_MODE.getAreaDifficulty(world, entityLiving.getPosition());
-        float originalMaxHealth = entityLiving.getMaxHealth();
         Random rand = ScalingHealth.random;
         boolean isHostile = entityLiving instanceof IMob;
 
@@ -113,6 +113,7 @@ public class DifficultyHandler {
         int appliedDifficulty = (int) areaDifficulty;
         if (appliedDifficulty <= 0) return false;
 
+        float originalMaxHealth = entityLiving.getMaxHealth();
         float difficulty = appliedDifficulty;
         float genAddedHealth = difficulty;
         float baseMaxHealth = (float) entityLiving
@@ -142,28 +143,8 @@ public class DifficultyHandler {
         }
 
         // Apply extra health and damage.
-        float healthMulti;
-        float healthScaleDiff = Math.max(0, baseMaxHealth - 20f);
-        switch (Config.Mob.Health.healthScalingMode) {
-            case ADD:
-                ModifierHandler.setMaxHealth(entityLiving, genAddedHealth + baseMaxHealth, 0);
-                break;
-            case MULTI:
-                healthMulti = genAddedHealth / 20f;
-                ModifierHandler.setMaxHealth(entityLiving, healthMulti + baseMaxHealth, 1);
-                break;
-            case MULTI_HALF:
-                healthMulti = genAddedHealth / (20f + healthScaleDiff * 0.5f);
-                ModifierHandler.setMaxHealth(entityLiving, healthMulti + baseMaxHealth, 1);
-                break;
-            case MULTI_QUARTER:
-                healthMulti = genAddedHealth / (20f + healthScaleDiff * 0.75f);
-                ModifierHandler.setMaxHealth(entityLiving, healthMulti + baseMaxHealth, 1);
-                break;
-            default:
-                ScalingHealth.LOGGER.fatal("Unknown mob health scaling mode: {}", Config.Mob.Health.healthScalingMode.name());
-                break;
-        }
+        EnumHealthModMode mode = Config.Mob.Health.healthScalingMode;
+        ModifierHandler.setMaxHealth(entityLiving, mode.calculateBonus(baseMaxHealth, genAddedHealth) + baseMaxHealth, mode.op);
         ModifierHandler.addAttackDamage(entityLiving, genAddedDamage, 0);
 
         // Heal.

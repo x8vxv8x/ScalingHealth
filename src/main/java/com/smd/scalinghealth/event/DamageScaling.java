@@ -25,6 +25,7 @@ public final class DamageScaling {
 
     public static final DamageScaling INSTANCE = new DamageScaling();
 
+    private boolean enabled;
     private float genericScale;
     private float difficultyWeight;
     private boolean affectHostileMobs;
@@ -36,19 +37,22 @@ public final class DamageScaling {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onLivingHurt(LivingHurtEvent event) {
+        if (!enabled) return;
         EntityLivingBase entity = event.getEntityLiving();
         if (entity.world.isRemote) return;
 
-        // Check entity is allowed to be affected.
-        if ((entity instanceof IMob && !affectHostileMobs)
-                || (!(entity instanceof EntityPlayer) && !affectPassiveMobs))
+        if (entity instanceof IMob) {
+            if (!affectHostileMobs) return;
+        } else if (!(entity instanceof EntityPlayer) && !affectPassiveMobs) {
             return;
+        }
 
         DamageSource source = event.getSource();
         if (source == null) return;
 
         // Get scaling factor from map, if it exists. Otherwise, use the generic scale.
         float scale = scalingMap.getOrDefault(source.getDamageType(), genericScale);
+        if (scale == 0F) return;
 
         // Get the amount of the damage to affect. Can be many times the base value.
         final float affectedAmount = getEffectScale(entity);
@@ -120,6 +124,7 @@ public final class DamageScaling {
                 scalingMap.put(values[0], scaleValue);
             }
         }
+        enabled = genericScale != 0F || scalingMap.values().stream().anyMatch(scale -> scale != 0F);
         config.getCategory(category).get("Scale By Source").setLanguageKey("config.scalinghealth.main.player.damage.scale_by_source");
     }
 

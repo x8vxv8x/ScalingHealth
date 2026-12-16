@@ -1,5 +1,6 @@
 package com.smd.scalinghealth.client;
 
+import net.minecraftforge.fml.common.gameevent.TickEvent;
 import com.smd.scalinghealth.Tags;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -22,6 +23,14 @@ public class DifficultyDisplayHandler extends Gui {
 
     private static final ResourceLocation TEXTURE = new ResourceLocation(Tags.MOD_ID, "textures/gui/hud.png");
 
+    private int areaDifficultyUnclamped;
+    private boolean refreshArea = true;
+
+    @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) refreshArea = true;
+    }
+
     @SubscribeEvent
     public void onRenderOverlay(RenderGameOverlayEvent.Post event) {
         if (event.getType() != ElementType.TEXT || Config.Difficulty.maxValue <= 0
@@ -39,7 +48,10 @@ public class DifficultyDisplayHandler extends Gui {
             return;
 
         int difficulty = (int) PlayerStateService.getDifficulty(state);
-        int areaDifficultyUnclamped = (int) Config.Difficulty.AREA_DIFFICULTY_MODE.getAreaDifficulty(player.world, player.getPosition());
+        if (refreshArea) {
+            areaDifficultyUnclamped = (int) Config.Difficulty.AREA_DIFFICULTY_MODE.getAreaDifficulty(player.world, player.getPosition());
+            refreshArea = false;
+        }
         int areaDifficulty = MathHelper.clamp(areaDifficultyUnclamped, 0, (int) Config.Difficulty.maxValue);
 
         GlStateManager.enableBlend();
@@ -74,7 +86,7 @@ public class DifficultyDisplayHandler extends Gui {
         String localizedString = SHI18n.miscText("difficultyMeterText");
         mc.fontRenderer.drawStringWithShadow(localizedString, posX / textScale + 4, posY / textScale - 9, 0xFFFFFF);
         // Text Difficulty
-        String str = String.format("%d", areaDifficultyUnclamped);
+        String str = Integer.toString(areaDifficultyUnclamped);
         int strWidth = mc.fontRenderer.getStringWidth(str);
         mc.fontRenderer.drawStringWithShadow(str, posX / textScale + 104 - strWidth, posY / textScale - 9, 0xAAAAAA);
         GlStateManager.popMatrix();

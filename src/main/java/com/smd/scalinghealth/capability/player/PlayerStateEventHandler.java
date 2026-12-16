@@ -1,8 +1,10 @@
 package com.smd.scalinghealth.capability.player;
 
+import com.smd.scalinghealth.config.Config;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent.StartTracking;
@@ -45,6 +47,25 @@ public class PlayerStateEventHandler {
     }
 
     @SubscribeEvent
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        if (event.player instanceof EntityPlayerMP) {
+            EntityPlayerMP player = (EntityPlayerMP) event.player;
+            IPlayerState state = PlayerStateAccess.get(player);
+            if (state == null) return;
+
+            // Lose difficulty on death?
+            if (!event.isEndConquered()) {
+                PlayerStateService.setDifficulty(player, state,
+                        state.getDifficulty() - Config.Difficulty.lostOnDeath, false);
+            }
+            SyncService.syncPlayer(player, state);
+
+            PlayerStateService.applyDerivedHealth(player, state);
+            player.setHealth(player.getMaxHealth());
+        }
+    }
+
+    @SubscribeEvent
     public void onPlayerChangedDimension(PlayerChangedDimensionEvent event) {
         if (event.player instanceof EntityPlayerMP) {
             IPlayerState state = PlayerStateAccess.get(event.player);
@@ -75,7 +96,7 @@ public class PlayerStateEventHandler {
 
         NBTTagCompound legacy = persisted.getCompoundTag(ScalingHealthLegacyData.NBT_ROOT);
         if (legacy.hasKey(ScalingHealthLegacyData.NBT_DIFFICULTY)) {
-            PlayerStateService.setDifficulty(player, state, legacy.getDouble(ScalingHealthLegacyData.NBT_DIFFICULTY));
+            PlayerStateService.setDifficulty(player, state, legacy.getDouble(ScalingHealthLegacyData.NBT_DIFFICULTY), false);
         }
 
         legacy.removeTag(ScalingHealthLegacyData.NBT_DIFFICULTY);
