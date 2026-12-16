@@ -9,7 +9,12 @@ import com.smd.scalinghealth.scoreboard.SHScoreCriteria;
 import com.smd.scalinghealth.utils.ModifierHandler;
 import com.smd.scalinghealth.utils.SHUtils;
 
+import java.util.UUID;
+import net.minecraft.entity.SharedMonsterAttributes;
+
 public final class PlayerStateService {
+    private static final UUID LEGACY_XP_HEALTH = UUID.fromString("3d3cb1b5-03b0-496a-aaac-60bf63ba139b");
+
     private PlayerStateService() {}
 
     public static double getDifficulty(IPlayerState state) {
@@ -68,6 +73,20 @@ public final class PlayerStateService {
 
     public static int getMaxHeartContainerUses() {
         return Config.Player.Health.maxHeartContainers;
+    }
+
+    public static void refreshHealthOnLogin(EntityPlayer player, IPlayerState state) {
+        // Saved attribute modifiers can outlive the legacy player data.
+        SHUtils.removeModifier(player, SharedMonsterAttributes.MAX_HEALTH, LEGACY_XP_HEALTH);
+        if (Config.Player.Health.allowModify) {
+            applyDerivedHealth(player, state);
+            return;
+        }
+
+        SHUtils.removeModifier(player, SharedMonsterAttributes.MAX_HEALTH, ModifierHandler.MODIFIER_ID_HEALTH);
+        if (player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
     }
 
     public static void applyDerivedHealth(EntityPlayer player, IPlayerState state) {

@@ -38,7 +38,7 @@ public class PlayerStateEventHandler {
             IPlayerState state = PlayerStateAccess.get(event.player);
             if (state != null) {
                 migrateLegacyDifficulty(event.player, state);
-                PlayerStateService.applyDerivedHealth(event.player, state);
+                PlayerStateService.refreshHealthOnLogin(event.player, state);
                 SyncService.syncPlayer(event.player, state);
             }
         }
