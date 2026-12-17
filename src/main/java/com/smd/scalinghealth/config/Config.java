@@ -88,8 +88,7 @@ public class Config {
         public static boolean warnInvalidDrops;
         public static boolean difficultyBasedOnPlayer;
         public static boolean respectMobLootGameRule;
-        public static boolean requireRecentlyHit;
-        public static boolean allowFakePlayers;
+        public static boolean allowNonPlayerKills;
     }
 
     public static final class Difficulty {
@@ -316,10 +315,8 @@ public class Config {
                 "为 true 时使用击杀玩家的难度计算额外掉落；为 false 时使用被杀实体生成时记录的难度。");
         Wealth.respectMobLootGameRule = bool(CAT_WEALTH, "Respect Mob Loot Game Rule", false,
                 "是否遵守 doMobLoot 游戏规则。关闭时保持旧 Scaling Wealth 行为。");
-        Wealth.requireRecentlyHit = bool(CAT_WEALTH, "Require Recently Hit", false,
-                "是否要求实体最近被玩家攻击才产生额外掉落。关闭时保持旧 Scaling Wealth 行为。");
-        Wealth.allowFakePlayers = bool(CAT_WEALTH, "Allow Fake Players", true,
-                "是否允许假玩家击杀触发额外掉落。");
+        Wealth.allowNonPlayerKills = bool(CAT_WEALTH, "Allow Non Player Kills", true,
+                "是否允许非玩家伤害击杀触发额外掉落。关闭后仅允许真实玩家击杀，包括玩家发射的弹射物。");
     }
 
     private void loadDifficulty() {

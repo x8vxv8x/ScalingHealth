@@ -5,9 +5,11 @@ import com.smd.scalinghealth.utils.SHUtils;
 import com.smd.scalinghealth.api.ScalingHealthAPI;
 import com.smd.scalinghealth.config.Config;
 import net.minecraft.entity.EntityList;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.DamageSource;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
@@ -28,9 +30,6 @@ public final class WealthDropHandler {
         if (!Config.Wealth.enabled || event.getEntityLiving().world.isRemote) {
             return;
         }
-        if (Config.Wealth.requireRecentlyHit && !event.isRecentlyHit()) {
-            return;
-        }
         if (Config.Wealth.respectMobLootGameRule
                 && !event.getEntityLiving().world.getGameRules().getBoolean("doMobLoot")) {
             return;
@@ -47,11 +46,13 @@ public final class WealthDropHandler {
             return;
         }
 
-        EntityPlayer player = SHUtils.getKillingPlayer(event.getSource());
-        if (player instanceof FakePlayer && !Config.Wealth.allowFakePlayers) {
+        DamageSource source = event.getSource();
+        Entity attacker = source == null ? null : source.getTrueSource();
+        if (!Config.Wealth.allowNonPlayerKills && (!(attacker instanceof EntityPlayer) || attacker instanceof FakePlayer)) {
             return;
         }
 
+        EntityPlayer player = SHUtils.getKillingPlayer(source);
         double difficulty = getDifficulty(event.getEntityLiving(), player);
         if (Double.isNaN(difficulty)) {
             return;
